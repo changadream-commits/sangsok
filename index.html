@@ -1,0 +1,1352 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>상속세 간편 계산기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: 프라이빗 뱅킹 세무 리포트. 남색 마스트헤드 아래, 왼쪽은 입력 원장(한 장의 시트), 오른쪽은 결과 명세서가 따라온다. 좁으면 1단. */
+:root {
+  --paper: #eef0f3;
+  --surface: #ffffff;
+  --ink: #101a2b;
+  --muted: #5d6878;
+  --faint: #8a94a3;
+  --rule: #dde1e7;
+  --soft: #f3f5f8;
+  --accent: #172a47;
+  --accent-ink: #ffffff;
+  --brass: #94743f;
+  --stamp: #a3322b;
+  --good: #1d7349;
+  --warn: #9a610c;
+  --s1: #2a78d6;
+  --s2: #eb6834;
+  --hero: #132540;
+  --hero-2: #1a2f50;
+  --hero-ink: #f4f1ea;
+  --hero-muted: #a9b4c6;
+  --hero-rule: rgba(255, 255, 255, 0.14);
+  --focus: #2a5aa0;
+  --shadow: 0 1px 2px rgba(16, 26, 43, 0.05), 0 8px 28px rgba(16, 26, 43, 0.06);
+  --f-display: "Noto Serif KR", "Nanum Myeongjo", "Batang", serif;
+  --f-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --f-num: "Inter", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0b0f15; --surface: #131a24; --ink: #e6eaf0; --muted: #98a3b3; --faint: #6f7a8a; --rule: #263142; --soft: #18212e;
+    --accent: #c9d6ea; --accent-ink: #0b0f15; --brass: #c8a56a; --stamp: #e47b70; --good: #62c290; --warn: #e2ae58;
+    --s1: #3987e5; --s2: #d95926; --hero: #101c30; --hero-2: #16253d; --hero-ink: #f1eee7; --hero-muted: #9aa7ba; --hero-rule: rgba(255,255,255,0.12);
+    --focus: #8fb2e6; --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 30px rgba(0,0,0,0.35); color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0b0f15; --surface: #131a24; --ink: #e6eaf0; --muted: #98a3b3; --faint: #6f7a8a; --rule: #263142; --soft: #18212e;
+  --accent: #c9d6ea; --accent-ink: #0b0f15; --brass: #c8a56a; --stamp: #e47b70; --good: #62c290; --warn: #e2ae58;
+  --s1: #3987e5; --s2: #d95926; --hero: #101c30; --hero-2: #16253d; --hero-ink: #f1eee7; --hero-muted: #9aa7ba; --hero-rule: rgba(255,255,255,0.12);
+  --focus: #8fb2e6; --shadow: 0 1px 2px rgba(0,0,0,0.4), 0 10px 30px rgba(0,0,0,0.35); color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; letter-spacing: -0.005em; }
+button { font: inherit; cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- 마스트헤드 ---------- */
+.masthead { background: var(--hero); color: var(--hero-ink); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px); }
+.mh-inner { max-width: 1240px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-block: 40px 0; }
+.mh-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 24px 40px; padding-bottom: 30px; }
+.mh-eyebrow { font-size: 12px; letter-spacing: 0.22em; color: var(--brass); font-weight: 500; margin-bottom: 12px; }
+.masthead h1 { font-family: var(--f-display); font-weight: 600; font-size: clamp(28px, 3.6vw, 40px); line-height: 1.2; margin: 0; letter-spacing: -0.02em; text-wrap: balance; }
+.masthead p.lede { margin: 12px 0 0; max-width: 58ch; color: var(--hero-muted); font-size: 14.5px; line-height: 1.7; }
+.mh-side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
+.mh-meta { display: grid; grid-template-columns: auto auto; gap: 4px 18px; margin: 0; font-size: 12.5px; }
+.mh-meta dt { color: var(--hero-muted); }
+.mh-meta dd { margin: 0; text-align: right; color: var(--hero-ink); }
+.btn-ghost { background: transparent; color: var(--hero-ink); border: 1px solid var(--hero-rule); padding: 8px 16px; border-radius: 3px; font-size: 13px; letter-spacing: 0.02em; }
+.btn-ghost:hover { border-color: var(--brass); color: #fff; }
+ol.mh-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--hero-rule); }
+ol.mh-steps li { padding: 13px 0 15px; font-size: 12.5px; color: var(--hero-muted); display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+ol.mh-steps li b { font-family: var(--f-num); font-weight: 500; color: var(--brass); font-size: 11.5px; }
+@media (max-width: 640px) { ol.mh-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); } ol.mh-steps li:nth-child(n+4) { display: none; } .mh-side { align-items: flex-start; } .mh-meta dd { text-align: left; } }
+
+/* ---------- 본문 ---------- */
+.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); padding-block: 32px 72px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 32px; align-items: start; }
+@media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+form#f { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--shadow); padding: 8px 32px 32px; min-width: 0; }
+@media (max-width: 560px) { form#f { padding: 4px 18px 24px; } }
+fieldset { border: 0; margin: 0; padding: 28px 0 8px; min-width: 0; }
+fieldset + fieldset { border-top: 1px solid var(--rule); }
+legend { float: left; width: 100%; padding: 0; margin: 0 0 8px; display: flex; align-items: baseline; gap: 12px; font-family: var(--f-display); font-weight: 600; font-size: 18px; letter-spacing: -0.01em; }
+legend + * { clear: both; }
+legend .no { font-family: var(--f-num); font-size: 12px; font-weight: 500; color: var(--brass); letter-spacing: 0.06em; min-width: 20px; }
+legend small { margin-left: auto; font-family: var(--f-body); font-weight: 400; font-size: 12px; color: var(--faint); letter-spacing: 0; }
+.card { background: transparent; border: 0; padding: 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 250px); gap: 6px 24px; align-items: center; padding: 13px 0; border-bottom: 1px solid var(--soft); }
+.card > .row:last-child, details > .row:last-of-type { border-bottom: 0; }
+@media (max-width: 560px) { .row { grid-template-columns: minmax(0, 1fr); } }
+.row label, .row .lbl { font-weight: 500; font-size: 14.5px; color: var(--ink); }
+.row .hint { display: block; font-weight: 400; color: var(--muted); font-size: 12.5px; line-height: 1.55; margin-top: 2px; }
+.hint a { color: var(--accent); text-decoration: underline; text-decoration-color: var(--brass); text-underline-offset: 3px; }
+.money, .plain { position: relative; }
+.money input, .plain input, select {
+  width: 100%; height: 42px; font-family: var(--f-num); font-size: 15px; font-variant-numeric: tabular-nums; text-align: right;
+  padding: 0 34px 0 12px; border: 1px solid var(--rule); border-radius: 3px; background: var(--surface); color: var(--ink);
+  transition: border-color .15s, box-shadow .15s;
+}
+.money input:hover, .plain input:hover, select:hover { border-color: var(--faint); }
+.money input:focus, .plain input:focus, select:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 18%, transparent); }
+.money input::placeholder, .plain input::placeholder { color: var(--faint); }
+select { text-align: left; padding: 0 12px; font-family: var(--f-body); font-size: 14px; }
+.money::after, .plain::after { content: attr(data-unit); position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 13px; pointer-events: none; }
+.money { height: 42px; }
+.plain.nounit input, .plain input[type="text"], input[type="date"] { text-align: left; font-family: var(--f-body); padding-right: 12px; }
+.kr { display: block; text-align: right; font-size: 12px; color: var(--brass); min-height: 18px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.check { display: flex; align-items: center; justify-content: flex-end; }
+.check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; height: 42px; }
+.seg label { display: grid; place-items: center; font-size: 13.5px; font-weight: 400; cursor: pointer; color: var(--muted); border-right: 1px solid var(--rule); transition: background .15s, color .15s; }
+.seg label:last-child { border-right: 0; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { background: var(--accent); color: var(--accent-ink); font-weight: 500; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: -2px; }
+details.more { margin-top: 2px; }
+details.more summary { cursor: pointer; color: var(--accent); font-size: 13.5px; font-weight: 500; padding: 12px 0; list-style: none; display: flex; align-items: center; gap: 8px; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: "+"; font-family: var(--f-num); width: 18px; height: 18px; border: 1px solid var(--rule); border-radius: 2px; display: inline-grid; place-items: center; font-size: 13px; color: var(--brass); }
+details.more[open] summary::before { content: "−"; }
+
+.btn { border: 1px solid var(--rule); background: var(--surface); color: var(--ink); padding: 8px 16px; border-radius: 3px; font-size: 13px; transition: border-color .15s, color .15s; }
+.btn:hover { border-color: var(--accent); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--rule); }
+.submit { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding-top: 28px; border-top: 1px solid var(--rule); margin-top: 8px; }
+.calc { border: 0; background: var(--accent); color: var(--accent-ink); font-family: var(--f-body); font-weight: 500; font-size: 16px; letter-spacing: 0.08em; padding: 15px 56px; border-radius: 3px; transition: background .15s, transform .1s; }
+.calc:hover { background: color-mix(in srgb, var(--accent) 88%, var(--brass)); }
+.calc:active { transform: translateY(1px); }
+.calc.small { font-size: 14px; padding: 10px 22px; letter-spacing: 0.04em; flex-shrink: 0; }
+.formmsg { color: var(--stamp); font-size: 13.5px; }
+
+/* 도우미 */
+details.helper { border-top: 1px solid var(--soft); padding-bottom: 14px; }
+.helperIntro { margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.helperOut { margin: 10px 0 12px; padding: 12px 14px; border-left: 2px solid var(--brass); background: var(--soft); font-size: 13.5px; line-height: 1.7; }
+.helperOut .calcline { font-family: var(--f-num); font-size: 12px; color: var(--muted); display: block; word-break: break-all; }
+.helperOut b { font-family: var(--f-num); font-weight: 600; color: var(--ink); }
+.helperBtns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- 결과 명세서 ---------- */
+.result { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 20px); display: grid; gap: 16px; min-width: 0; }
+@media (max-width: 960px) { .result { position: static; } }
+.result:focus { outline: none; }
+.empty { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--shadow); padding: 30px 28px; }
+.empty .emptyTitle { font-family: var(--f-display); font-weight: 600; font-size: 19px; margin-bottom: 10px; }
+.empty p { margin: 0 0 8px; font-size: 14px; color: var(--muted); line-height: 1.75; }
+.empty p b { color: var(--ink); font-weight: 600; }
+.stale { margin-bottom: 14px; padding: 11px 14px; border-left: 3px solid var(--warn); background: var(--surface); color: var(--warn); font-size: 13.5px; box-shadow: var(--shadow); }
+#res.isStale .resgrid { opacity: .4; filter: grayscale(.4); }
+.resgrid { display: grid; gap: 16px; min-width: 0; transition: opacity .2s; }
+
+.total { background: var(--hero); background-image: linear-gradient(160deg, var(--hero-2), var(--hero) 60%); color: var(--hero-ink); border-radius: 4px; padding: 26px 26px 20px; box-shadow: var(--shadow); }
+.total .cap { font-size: 12px; letter-spacing: 0.2em; color: var(--brass); font-weight: 500; }
+.total .big { font-family: var(--f-display); font-weight: 600; font-size: clamp(30px, 4.2vw, 40px); letter-spacing: -0.02em; line-height: 1.15; margin-top: 10px; font-variant-numeric: lining-nums tabular-nums; word-break: break-all; color: var(--hero-ink); }
+.total .bigkr { font-size: 14px; color: var(--hero-muted); margin-top: 6px; padding-bottom: 18px; border-bottom: 1px solid var(--hero-rule); }
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin-top: 16px; }
+.chip { display: flex; flex-direction: column-reverse; gap: 2px; font-size: 11.5px; color: var(--hero-muted); padding: 0 12px; border-left: 1px solid var(--hero-rule); letter-spacing: 0.02em; min-width: 0; }
+.chip:first-child { padding-left: 0; border-left: 0; }
+.chip:nth-child(4) { grid-column: 1 / -1; border-left: 0; padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--hero-rule); flex-direction: row; justify-content: space-between; align-items: baseline; }
+.chip b { font-family: var(--f-num); font-weight: 500; font-size: 16px; color: var(--hero-ink); letter-spacing: -0.01em; white-space: nowrap; }
+.chip:nth-child(4) b { font-size: 14px; }
+
+.alert { background: var(--surface); border-left: 3px solid var(--warn); border-radius: 0 4px 4px 0; padding: 16px 18px; font-size: 13.5px; line-height: 1.7; box-shadow: var(--shadow); }
+.alert .ttl { font-weight: 700; color: var(--warn); margin-bottom: 4px; font-size: 14px; }
+.alert b { font-family: var(--f-num); font-weight: 600; }
+
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--shadow); padding: 22px 22px 18px; min-width: 0; }
+.panel h2 { font-family: var(--f-display); font-size: 17px; font-weight: 600; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); letter-spacing: -0.01em; }
+.subh { font-family: var(--f-display); font-size: 15px; font-weight: 600; margin: 20px 0 8px; padding-top: 16px; border-top: 1px solid var(--soft); }
+.note { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; line-height: 1.65; }
+.warn { color: var(--warn); }
+.good { color: var(--good); }
+.tablewrap { overflow-x: auto; }
+
+table.flow { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.flow td { padding: 8px 0; border-bottom: 1px solid var(--soft); vertical-align: top; }
+.flow td.v { text-align: right; font-family: var(--f-num); font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 12px; }
+.flow tr.sub td { color: var(--muted); font-size: 12.5px; padding: 3px 0 3px 22px; border-bottom: 0; }
+.flow tr.sub td.v { padding-left: 12px; }
+.flow tr.key td { font-weight: 600; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--rule); padding-top: 10px; padding-bottom: 10px; }
+.flow tr.final td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: 0; padding-top: 12px; font-size: 15px; }
+.flow tr.final td.v { color: var(--stamp); font-size: 16px; }
+.flow .op { display: inline-block; width: 22px; color: var(--brass); font-family: var(--f-num); }
+
+table.heirs, table.yeon { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.heirs { min-width: 420px; }
+table.yeon { min-width: 380px; margin-top: 8px; font-size: 12.5px; }
+table.heirs th, table.heirs td, table.yeon th, table.yeon td { padding: 8px 6px; border-bottom: 1px solid var(--soft); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.heirs th, table.yeon th { font-weight: 500; color: var(--faint); font-size: 11.5px; letter-spacing: 0.04em; border-bottom: 1px solid var(--ink); }
+table.heirs th:first-child, table.heirs td:first-child, table.yeon th:first-child, table.yeon td:first-child { text-align: left; }
+table.heirs td, table.yeon td { font-family: var(--f-num); }
+table.heirs td:first-child { font-family: var(--f-body); font-weight: 500; }
+table.heirs tr.sum td, table.yeon tr.sum td { font-weight: 600; border-top: 1px solid var(--ink); border-bottom: 0; }
+table.ins { min-width: 0; }
+table.ins td.l { text-align: left; font-family: var(--f-body); white-space: normal; }
+table.ins td.good { color: var(--good); font-weight: 600; }
+
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 10px; border: 1px solid var(--rule); border-radius: 3px; }
+.compare > div { padding: 14px 16px; min-width: 0; }
+.compare > div + div { border-left: 1px solid var(--rule); }
+.compare .t { font-size: 12px; color: var(--muted); }
+.compare .n { font-family: var(--f-num); font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; word-break: break-all; margin-bottom: 2px; }
+.compare .best { background: color-mix(in srgb, var(--good) 7%, transparent); box-shadow: inset 0 3px 0 var(--good); }
+.saving { margin-top: 12px; padding: 12px 14px; border-left: 2px solid var(--good); background: var(--soft); font-size: 13.5px; line-height: 1.7; }
+.saving b { font-family: var(--f-num); color: var(--good); }
+
+dl.kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0 0 12px; font-size: 13.5px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; text-align: right; font-family: var(--f-num); font-variant-numeric: tabular-nums; font-weight: 500; }
+dl.kv dd small { display: block; font-family: var(--f-body); font-weight: 400; color: var(--faint); font-size: 12px; }
+.splitbox { border: 1px solid var(--rule); border-radius: 3px; padding: 12px 14px; font-size: 13.5px; }
+.splitbox .ttl { font-weight: 600; margin-bottom: 6px; }
+.planctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; font-size: 13px; color: var(--muted); }
+.planctl label { display: flex; align-items: center; gap: 8px; }
+.planctl select { width: auto; height: 34px; font-size: 13.5px; }
+.planctl .plain { position: relative; display: inline-block; width: 96px; }
+.planctl .plain input { height: 34px; padding: 0 28px 0 8px; font-size: 13.5px; }
+
+.optjoint { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0 12px; cursor: pointer; color: var(--muted); }
+.optjoint input { width: 16px; height: 16px; accent-color: var(--accent); }
+.optsum { font-size: 13.5px; padding: 12px 14px; border-left: 2px solid var(--brass); background: var(--soft); margin-bottom: 14px; line-height: 1.7; }
+.optsum b { font-family: var(--f-num); font-weight: 600; }
+.optsum .good { font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 16px; height: 0; border-top: 2px solid; }
+.sw-total { border-top-width: 3px; border-color: var(--ink); }
+.sw-1 { border-color: var(--s1); }
+.sw-2 { border-color: var(--s2); }
+.chartbox { position: relative; width: 100%; }
+.chartbox svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chartbox .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--rule); border-radius: 3px; padding: 8px 10px; font-size: 12px; line-height: 1.6; box-shadow: var(--shadow); white-space: nowrap; z-index: 2; }
+.chartbox .tip b { font-family: var(--f-num); font-weight: 600; }
+.chartbox .tip i { display: inline-block; width: 10px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+
+.fundbars { display: grid; gap: 10px; margin: 2px 0 14px; }
+.fbar { display: grid; grid-template-columns: 104px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.fbar .track { height: 10px; background: var(--soft); border-radius: 2px; overflow: hidden; }
+.fbar .fill { height: 100%; border-radius: 0 3px 3px 0; }
+.fbar .val { font-family: var(--f-num); font-variant-numeric: tabular-nums; text-align: right; min-width: 68px; color: var(--ink); font-weight: 500; }
+.fundmsg { font-size: 13.5px; padding: 12px 14px; border-left: 2px solid var(--brass); background: var(--soft); line-height: 1.7; }
+.fundmsg b { font-family: var(--f-num); }
+
+/* ---------- 참고 자료 ---------- */
+section.val { margin-top: 56px; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--shadow); padding: 32px 32px 26px; scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 20px); }
+@media (max-width: 560px) { section.val { padding: 24px 18px 20px; } }
+section.val h2 { font-family: var(--f-display); font-size: 22px; font-weight: 600; margin: 0 0 8px; letter-spacing: -0.01em; text-wrap: balance; }
+section.val .lead { margin: 0 0 22px; color: var(--muted); max-width: 72ch; line-height: 1.75; }
+section.val .lead b { color: var(--ink); }
+ol.steps { list-style: none; counter-reset: step; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0; border-top: 1px solid var(--ink); }
+ol.steps li { counter-increment: step; padding: 16px 18px 16px 0; min-width: 0; }
+ol.steps li + li { padding-left: 18px; border-left: 1px solid var(--rule); }
+@media (max-width: 760px) { ol.steps li + li { border-left: 0; padding-left: 0; border-top: 1px solid var(--rule); } }
+ol.steps .stepHead { font-weight: 600; font-size: 14.5px; display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+ol.steps .stepHead::before { content: "0" counter(step); font-family: var(--f-num); font-size: 12px; font-weight: 500; color: var(--brass); letter-spacing: 0.06em; }
+ol.steps p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.7; }
+table.valtable { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 580px; margin-bottom: 16px; }
+table.valtable th, table.valtable td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--soft); vertical-align: top; line-height: 1.6; }
+table.valtable th { font-weight: 500; color: var(--faint); font-size: 11.5px; letter-spacing: 0.04em; border-bottom: 1px solid var(--ink); }
+table.valtable td:first-child { font-weight: 600; white-space: nowrap; }
+table.valtable td:last-child { color: var(--muted); }
+.formula { font-family: var(--f-num); font-size: 12.5px; background: var(--soft); border-radius: 2px; padding: 1px 6px; white-space: nowrap; }
+
+section.ref { margin-top: 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 24px; }
+section.ref > div { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; box-shadow: var(--shadow); padding: 24px 24px 20px; min-width: 0; }
+section.ref h3 { font-family: var(--f-display); font-size: 17px; margin: 0 0 12px; font-weight: 600; }
+table.rates { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+table.rates th, table.rates td { padding: 9px 4px; border-bottom: 1px solid var(--soft); text-align: right; font-variant-numeric: tabular-nums; }
+table.rates td { font-family: var(--f-num); }
+table.rates td:first-child { font-family: var(--f-body); }
+table.rates th { color: var(--faint); font-weight: 500; font-size: 11.5px; letter-spacing: 0.04em; border-bottom: 1px solid var(--ink); }
+table.rates th:first-child, table.rates td:first-child { text-align: left; }
+table.rates tr.on td { background: color-mix(in srgb, var(--brass) 13%, transparent); font-weight: 600; }
+ul.notes { margin: 0; padding-left: 0; list-style: none; color: var(--muted); font-size: 13px; display: grid; gap: 8px; line-height: 1.65; }
+ul.notes li { padding-left: 14px; position: relative; }
+ul.notes li::before { content: ""; position: absolute; left: 0; top: 0.72em; width: 5px; height: 1px; background: var(--brass); }
+footer { margin-top: 40px; font-size: 12px; color: var(--faint); border-top: 1px solid var(--rule); padding-top: 16px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+
+.mbar { display: none; }
+@media (max-width: 960px) {
+  .mbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; justify-content: space-between; align-items: center; gap: 12px;
+    background: var(--hero); color: var(--hero-ink); border-top: 1px solid var(--hero-rule);
+    padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .mbar span { font-size: 12.5px; color: var(--hero-muted); flex: 1; }
+  .mbar b { font-family: var(--f-num); font-weight: 600; color: var(--hero-ink); font-size: 17px; }
+  .mbar b:empty { display: none; }
+  .mbar .calc { background: var(--hero-ink); color: var(--hero); }
+  .wrap { padding-block: 24px 104px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<header class="masthead">
+  <div class="mh-inner">
+    <div class="mh-top">
+      <div>
+        <div class="mh-eyebrow">상속 · 증여 세무 시뮬레이션</div>
+        <h1>상속세 간편 계산기</h1>
+        <p class="lede">상속재산과 상속인 구성을 입력하면 신고서 순서대로 납부세액을 계산하고, 배우자 상속액과 연대납세에 따른 2차 상속세까지 함께 설계합니다.</p>
+      </div>
+      <div class="mh-side">
+        <dl class="mh-meta">
+          <dt>적용 기준</dt><dd>상속세 및 증여세법</dd>
+          <dt>세율</dt><dd>10 ~ 50% 5단계 누진</dd>
+          <dt>금액 단위</dt><dd>원 (원 미만 절사)</dd>
+        </dl>
+        <button class="btn-ghost" id="btnClear" type="button">처음부터 다시</button>
+      </div>
+    </div>
+    <ol class="mh-steps" aria-label="계산 순서">
+      <li><b>01</b>상속재산가액</li>
+      <li><b>02</b>과세가액</li>
+      <li><b>03</b>상속공제</li>
+      <li><b>04</b>과세표준 · 세율</li>
+      <li><b>05</b>자진납부세액</li>
+    </ol>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="grid">
+    <form id="f" autocomplete="off">
+      <fieldset>
+        <legend><span class="no">01</span>상속인 구성</legend>
+        <div class="card">
+          <div class="row"><span class="lbl">배우자<span class="hint">법정상속분 1.5 (자녀·부모는 각 1)</span></span>
+            <div class="seg"><label><input type="radio" name="spouse" id="spY" value="1" checked><span>있음</span></label><label><input type="radio" name="spouse" id="spN" value="0"><span>없음</span></label></div></div>
+          <div class="row"><label for="kids">자녀 수<span class="hint">1인당 자녀공제 5천만 원</span></label>
+            <div class="plain" data-unit="명"><input id="kids" type="number" min="0" max="20" step="1" placeholder="0" inputmode="numeric"></div></div>
+          <div class="row" id="rowParents" hidden><label for="parents">생존한 부모 수<span class="hint">자녀가 없을 때 배우자와 공동상속</span></label>
+            <div class="plain" data-unit="명"><input id="parents" type="number" min="0" max="2" step="1" placeholder="0" inputmode="numeric"></div></div>
+          <details class="more" id="moreHuman">
+            <summary>기타 인적공제 (미성년자·연로자·장애인)</summary>
+            <div class="row"><label for="minors">미성년 상속인 나이<span class="hint">쉼표로 구분. (19 − 나이) × 1천만 원</span></label>
+              <div class="plain nounit"><input id="minors" type="text" placeholder="예: 12, 16"></div></div>
+            <div class="row"><label for="elders">65세 이상 상속인·동거가족 수<span class="hint">배우자 제외, 1인당 5천만 원</span></label>
+              <div class="plain" data-unit="명"><input id="elders" type="number" min="0" max="20" step="1" placeholder="0" inputmode="numeric"></div></div>
+            <div class="row"><label for="disabled">장애인 기대여명 연수 합계<span class="hint">연수 × 1천만 원</span></label>
+              <div class="plain" data-unit="년"><input id="disabled" type="number" min="0" max="200" step="1" placeholder="0" inputmode="numeric"></div></div>
+          </details>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="no">02</span>상속재산가액<small>상속개시일 시가 기준</small></legend>
+        <div class="card">
+          <div class="row"><label for="re">부동산<span class="hint">주택·토지·건물, 사망일 기준 시가 · <a href="#valuation">평가 기준 보기</a></span></label>
+            <div><div class="money" data-unit="원"><input id="re" class="m" inputmode="numeric"></div><span class="kr" data-for="re"></span></div></div>
+          <div class="row"><label for="fin">금융재산<span class="hint">예·적금, 상장주식, 채권, 보험 등. 최대주주 주식은 제외</span></label>
+            <div><div class="money" data-unit="원"><input id="fin" class="m" inputmode="numeric"></div><span class="kr" data-for="fin"></span></div></div>
+          <div class="row"><label for="etc">비상장주식·기타 재산<span class="hint">대표 보유 법인주식, 차량, 회원권 등</span></label>
+            <div><div class="money" data-unit="원"><input id="etc" class="m" inputmode="numeric"></div><span class="kr" data-for="etc"></span></div></div>
+          <div class="row"><label for="deemed">간주상속재산<span class="hint">피상속인이 낸 보험금, 신탁재산, 퇴직금</span></label>
+            <div><div class="money" data-unit="원"><input id="deemed" class="m" inputmode="numeric"></div><span class="kr" data-for="deemed"></span></div></div>
+          <div class="row"><label for="presumed">추정상속재산<span class="hint">1년 내 2억, 2년 내 5억 이상 처분·인출 후 용도불명액</span></label>
+            <div><div class="money" data-unit="원"><input id="presumed" class="m" inputmode="numeric"></div><span class="kr" data-for="presumed"></span></div></div>
+          <details class="more helper" id="presHelper">
+            <summary>추정상속재산 계산 도우미</summary>
+            <p class="helperIntro">사망 직전 인출·처분·차입한 돈 중 쓴 곳을 밝히지 못한 금액을 계산합니다. 예금, 부동산, 기타 재산과 차입금은 종류별로 따로 계산해서 더합니다.</p>
+            <div class="row"><label for="presPeriod">기간</label>
+              <select id="presPeriod">
+                <option value="1">사망 전 1년 안 (기준 2억 원 이상)</option>
+                <option value="2">사망 전 2년 안 (기준 5억 원 이상)</option>
+              </select></div>
+            <div class="row"><label for="presOut">인출·처분·차입한 금액<span class="hint">같은 종류 재산의 해당 기간 합계</span></label>
+              <div><div class="money" data-unit="원"><input id="presOut" class="m" inputmode="numeric"></div><span class="kr" data-for="presOut"></span></div></div>
+            <div class="row"><label for="presProven">쓴 곳을 증빙한 금액<span class="hint">병원비, 생활비 이체, 대출 상환, 재산 취득 등</span></label>
+              <div><div class="money" data-unit="원"><input id="presProven" class="m" inputmode="numeric"></div><span class="kr" data-for="presProven"></span></div></div>
+            <div class="helperOut" id="presResult">금액을 넣으면 계산 결과가 나옵니다.</div>
+            <div class="helperBtns">
+              <button type="button" class="btn" id="presSet" disabled>추정상속재산 칸에 넣기</button>
+              <button type="button" class="btn" id="presAdd" disabled>칸에 더하기</button>
+            </div>
+          </details>
+          <div class="row"><label for="gifts">사전증여재산<span class="hint">사망 전 10년 내 상속인(상속인 아닌 사람은 5년 내)에게 준 재산. 증여 당시 평가액으로, 공제 한도 안에서 준 금액도 포함</span></label>
+            <div><div class="money" data-unit="원"><input id="gifts" class="m" inputmode="numeric"></div><span class="kr" data-for="gifts"></span></div></div>
+          <div class="row" id="rowGiftExempt" hidden><label for="giftExempt">그 증여 때 받은 증여재산공제<span class="hint">성년 자녀 5천만, 미성년 자녀 2천만, 배우자 6억, 혼인·출산 1억 등 공제받은 금액 합계</span></label>
+            <div><div class="money" data-unit="원"><input id="giftExempt" class="m" inputmode="numeric"></div><span class="kr" data-for="giftExempt"></span></div></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="no">03</span>과세가액 공제</legend>
+        <div class="card">
+          <div class="row"><label for="finDebt">금융기관 대출<span class="hint">은행·보험사 등 대출의 사망일 현재 잔액. 근저당 채권최고액이 아닌 실제 잔액. 금융재산공제 계산에서도 빠집니다</span></label>
+            <div><div class="money" data-unit="원"><input id="finDebt" class="m" inputmode="numeric"></div><span class="kr" data-for="finDebt"></span></div></div>
+          <div class="row"><label for="debt">기타 채무·공과금<span class="hint">세입자에게 돌려줄 임대보증금, 개인 간 차입금(차용증 필요), 미납 세금 등</span></label>
+            <div><div class="money" data-unit="원"><input id="debt" class="m" inputmode="numeric"></div><span class="kr" data-for="debt"></span></div></div>
+          <div class="row"><label for="funeral">장례비<span class="hint">비워 두거나 500만 원 미만이면 500만, 최대 1천만 원 인정 (봉안시설 별도)</span></label>
+            <div><div class="money" data-unit="원"><input id="funeral" class="m" inputmode="numeric"></div><span class="kr" data-for="funeral"></span></div></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="no">04</span>상속공제</legend>
+        <div class="card">
+          <div class="row" id="rowSpouseMode"><span class="lbl">배우자가 실제 받는 금액<span class="hint">배우자공제 = 실제 상속액, 법정상속분, 30억 중 작은 값 (최소 5억)</span></span>
+            <div class="seg"><label><input type="radio" name="spMode" id="spModeL" value="legal" checked><span>법정상속분만큼</span></label><label><input type="radio" name="spMode" id="spModeC" value="custom"><span>직접 입력</span></label></div></div>
+          <div class="row" id="rowSpouseAmt" hidden><label for="spAmt">배우자 실제 상속액</label>
+            <div><div class="money" data-unit="원"><input id="spAmt" class="m" inputmode="numeric"></div><span class="kr" data-for="spAmt"></span></div></div>
+          <div class="row"><label for="finDed">금융재산공제 적용<span class="hint">순금융재산(금융재산 − 금융기관 대출) 기준 자동 계산 (최대 2억)</span></label>
+            <div class="check"><input id="finDed" type="checkbox" checked></div></div>
+          <div class="row"><label for="cohabit">동거주택 상속공제 대상액<span class="hint">10년 이상 동거한 1세대 1주택, 주택가액 − 담보채무 (최대 6억)</span></label>
+            <div><div class="money" data-unit="원"><input id="cohabit" class="m" inputmode="numeric"></div><span class="kr" data-for="cohabit"></span></div></div>
+          <div class="row"><label for="biz">가업상속공제<span class="hint">요건 충족 시 공제액 직접 입력 (최대 600억)</span></label>
+            <div><div class="money" data-unit="원"><input id="biz" class="m" inputmode="numeric"></div><span class="kr" data-for="biz"></span></div></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend><span class="no">05</span>세액공제·신고</legend>
+        <div class="card">
+          <div class="row"><label for="giftTax">기납부 증여세액<span class="hint">사전증여 때의 증여세 산출세액 (신고세액공제 3% 빼기 전 금액)</span></label>
+            <div><div class="money" data-unit="원"><input id="giftTax" class="m" inputmode="numeric"></div><span class="kr" data-for="giftTax"></span></div></div>
+          <div class="row"><label for="shortRe">단기재상속 세액공제<span class="hint">10년 내 재상속분에 대한 공제액</span></label>
+            <div><div class="money" data-unit="원"><input id="shortRe" class="m" inputmode="numeric"></div><span class="kr" data-for="shortRe"></span></div></div>
+          <div class="row"><label for="filed">기한 내 신고<span class="hint">신고세액공제 3%</span></label>
+            <div class="check"><input id="filed" type="checkbox" checked></div></div>
+          <div class="row"><label for="death">상속개시일 (사망일)<span class="hint">입력하면 신고·납부 기한을 알려 드립니다</span></label>
+            <div class="plain nounit"><input id="death" type="date"></div></div>
+          <div class="row"><label for="abroad">해외 거주<span class="hint">피상속인이나 상속인 전원이 해외에 주소를 둔 경우 기한 9개월</span></label>
+            <div class="check"><input id="abroad" type="checkbox"></div></div>
+        </div>
+      </fieldset>
+
+      <fieldset id="fs2nd">
+        <legend><span class="no">06</span>2차 상속 비교<small>배우자 사망 시</small></legend>
+        <div class="card">
+          <div class="row"><label for="spouseOwn">배우자 본인 재산<span class="hint">배우자가 원래 가진 재산. 2차 상속 때 함께 과세됩니다</span></label>
+            <div><div class="money" data-unit="원"><input id="spouseOwn" class="m" inputmode="numeric"></div><span class="kr" data-for="spouseOwn"></span></div></div>
+          <div class="row"><label for="years">배우자 사망까지 기간<span class="hint">0이면 현재 가치로 비교</span></label>
+            <div class="plain" data-unit="년"><input id="years" type="number" min="0" max="60" step="1" placeholder="0" inputmode="numeric"></div></div>
+          <div class="row"><label for="growth">재산 연 상승률</label>
+            <div class="plain" data-unit="%"><input id="growth" type="number" min="0" max="20" step="0.5" placeholder="0" inputmode="decimal"></div></div>
+        </div>
+      </fieldset>
+
+      <div class="submit">
+        <button type="submit" class="calc" id="btnCalc">계산하기</button>
+        <span class="formmsg" id="formMsg" role="alert"></span>
+      </div>
+    </form>
+
+    <aside class="result" id="result" aria-live="polite" tabindex="-1">
+      <div class="empty" id="empty">
+        <div class="emptyTitle">아직 계산 전입니다</div>
+        <p>왼쪽에 상속인 구성과 재산 금액을 입력한 뒤 <b>계산하기</b>를 누르면 납부할 상속세와 계산 과정이 여기에 나옵니다.</p>
+        <p class="note">금액은 원 단위로 입력하세요. 빈 칸은 0원으로 계산합니다.</p>
+      </div>
+      <div id="res" hidden>
+      <div class="stale" id="stale" hidden>입력값이 바뀌었습니다. <b>계산하기</b>를 다시 눌러 주세요.</div>
+      <div class="resgrid">
+      <div class="total">
+        <div class="cap">자진납부할 상속세</div>
+        <div class="big" id="outTax">0원</div>
+        <div class="bigkr" id="outTaxKr"></div>
+        <div class="chips" id="chips"></div>
+      </div>
+      <div class="alert" id="splitAlert" role="note" hidden></div>
+
+      <div class="panel">
+        <h2>계산 흐름</h2>
+        <table class="flow"><tbody id="flow"></tbody></table>
+        <p class="note" id="flowNote"></p>
+      </div>
+
+      <div class="panel" id="pPlan">
+        <h2>납부 계획</h2>
+        <dl class="kv" id="planDates"></dl>
+        <div id="planSplit"></div>
+        <div id="planYeon">
+          <h3 class="subh">연부연납 (나눠 내기)</h3>
+          <div class="planctl">
+            <label for="yeonYears">기간
+              <select id="yeonYears">
+                <option value="5">5년</option>
+                <option value="10" selected>10년</option>
+                <option value="20">20년 (가업상속)</option>
+              </select></label>
+            <label for="yeonRate">가산금 이자율
+              <span class="plain" data-unit="%"><input id="yeonRate" type="number" min="0" max="20" step="0.1" value="3.1" inputmode="decimal"></span></label>
+          </div>
+          <p class="note" style="margin-top:4px">이자율은 국세환급가산금 이자율로 매년 3월 고시됩니다. 신청 시점의 이자율로 바꿔 넣으세요.</p>
+          <div id="yeonBody"></div>
+        </div>
+        <p class="note" id="planMulnap"></p>
+        <p class="note">기한을 넘기면 무신고 가산세 20%(적게 신고하면 10%), 납부지연 가산세 하루 0.022%가 붙고 신고세액공제 3%도 받지 못합니다.</p>
+      </div>
+
+      <div class="panel" id="pFund">
+        <h2>납부재원 진단</h2>
+        <div class="fundbars" id="fundBars"></div>
+        <div class="fundmsg" id="fundMsg"></div>
+        <h3 class="subh">종신보험 계약 구조별 과세</h3>
+        <div class="tablewrap">
+          <table class="yeon ins">
+            <thead><tr><th>계약자 · 피보험자 · 수익자</th><th>사망보험금 과세</th></tr></thead>
+            <tbody>
+              <tr><td>부 · 부 · 자녀</td><td class="l">상속재산에 포함 (간주상속재산)</td></tr>
+              <tr><td>자녀 · 부 · 자녀</td><td class="l good">과세 없음 (자녀 소득으로 보험료를 낸 경우)</td></tr>
+              <tr><td>모 · 부 · 자녀</td><td class="l">모가 자녀에게 준 것으로 보아 증여세</td></tr>
+              <tr><td>부 · 부 · 배우자</td><td class="l">상속재산에 포함, 배우자 실제 상속액에도 포함</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">보험료를 실제로 누가 냈는지로 판단합니다. 자녀가 계약자여도 부모가 보험료를 대신 냈다면 상속재산이나 증여로 봅니다.</p>
+      </div>
+
+      <div class="panel" id="pHeirs">
+        <h2>상속인별 분담</h2>
+        <div class="tablewrap"><table class="heirs"><thead><tr><th>상속인</th><th>상속분</th><th>각자 상속세</th><th>세후 상속분</th></tr></thead><tbody id="heirs"></tbody></table></div>
+        <p class="note">상속세는 받은 상속분 비율로 나눠 냈다고 가정했습니다.</p>
+      </div>
+
+      <div class="panel" id="p2nd">
+        <h2>배우자 연대납세 효과</h2>
+        <p class="note" style="margin-top:0">상속인은 받은 재산 한도에서 상속세를 연대납부할 수 있고, 배우자가 자녀 몫을 대신 내도 증여세가 없습니다. 배우자 재산이 줄어 2차 상속세가 낮아집니다.</p>
+        <div class="compare">
+          <div id="cA"><div class="t">각자 납부</div><div class="t">배우자 잔여재산</div><div class="n" id="aEst"></div><div class="t" style="margin-top:6px">2차 상속세</div><div class="n" id="aTax"></div></div>
+          <div id="cB"><div class="t">배우자가 전액 납부</div><div class="t">배우자 잔여재산</div><div class="n" id="bEst"></div><div class="t" style="margin-top:6px">2차 상속세</div><div class="n" id="bTax"></div></div>
+        </div>
+        <div class="saving" id="saving"></div>
+      </div>
+
+      <div class="panel" id="pOpt">
+        <h2>배우자 상속액 최적화</h2>
+        <p class="note" style="margin-top:0">배우자가 많이 받으면 1차 상속세는 줄지만 2차 상속세가 늘어납니다. 두 세금을 합친 총세금이 가장 적은 배우자 상속액을 찾습니다.</p>
+        <label class="optjoint" for="optJoint"><input type="checkbox" id="optJoint"> 배우자가 1차 상속세를 전액 연대납부한다고 가정</label>
+        <div class="optsum" id="optSum"></div>
+        <div class="legend" id="optLegend">
+          <span><i class="sw sw-total"></i>총세금</span>
+          <span><i class="sw sw-1"></i>1차 상속세</span>
+          <span><i class="sw sw-2"></i>2차 상속세</span>
+        </div>
+        <div class="chartbox" id="optChart"></div>
+        <div class="tablewrap"><table class="yeon" id="optTable"></table></div>
+        <div class="helperBtns" style="margin-top:10px"><button type="button" class="btn" id="optApply">최적 금액으로 다시 계산</button></div>
+        <p class="note">배우자가 법정상속분보다 많이 받아도 배우자공제는 법정상속분과 30억까지만 인정됩니다. 2차 상속은 자녀만 상속인이고 일괄공제 5억을 적용한다고 가정했습니다.</p>
+      </div>
+      </div>
+      </div>
+    </aside>
+  </div>
+
+  <section class="val" id="valuation" aria-labelledby="valTitle">
+    <h2 id="valTitle">부동산은 얼마로 넣어야 하나요?</h2>
+    <p class="lead">상속세는 상속개시일(사망일) 현재의 <b>시가</b>로 매깁니다. 시가가 없을 때만 공시가격 같은 기준시가로 평가합니다. 아래 순서대로 먼저 확인되는 금액을 씁니다.</p>
+
+    <ol class="steps">
+      <li>
+        <div class="stepHead">해당 부동산의 시가</div>
+        <p>상속개시일 전후 6개월 안에 그 부동산에 있었던 매매가격, 감정가격(감정평가 2곳 평균, 기준시가 10억 이하는 1곳도 가능), 수용·경매·공매가격.</p>
+      </li>
+      <li>
+        <div class="stepHead">비슷한 부동산의 매매사례가액</div>
+        <p>같은 단지 아파트처럼 면적·위치·용도가 비슷한 부동산의 거래가격. 아파트는 전용면적과 공동주택가격이 각각 5% 이내로 차이 나는 세대의 거래를 씁니다. 상속개시일 전 6개월부터 신고일까지의 거래가 대상입니다.</p>
+      </li>
+      <li>
+        <div class="stepHead">보충적 평가액 (기준시가)</div>
+        <p>시가가 없을 때 씁니다. 토지는 개별공시지가, 주택은 개별·공동주택가격, 일반 건물은 국세청 기준시가, 오피스텔·상업용 건물은 국세청 고시 기준시가입니다.</p>
+      </li>
+    </ol>
+
+    <div class="tablewrap">
+      <table class="valtable">
+        <thead><tr><th>부동산 유형</th><th>보통 적용되는 금액</th><th>확인할 점</th></tr></thead>
+        <tbody>
+          <tr><td>아파트</td><td>시가 (본인 세대 또는 같은 단지 비슷한 세대 실거래가)</td><td>거래가 많아 공시가격으로 신고하기 어렵습니다. 국토교통부 실거래가에서 같은 평형 거래를 확인하세요.</td></tr>
+          <tr><td>토지·단독주택</td><td>개별공시지가 · 개별주택가격</td><td>비슷한 거래가 드물어 기준시가로 평가되는 경우가 많습니다. 시가보다 낮은 편입니다.</td></tr>
+          <tr><td>상가·꼬마빌딩</td><td>국세청 기준시가 또는 감정가액</td><td>기준시가와 시가 차이가 크면 국세청이 직접 감정평가해 시가로 과세할 수 있습니다(신고기한 후 9개월 안).</td></tr>
+          <tr><td>임대 중인 부동산</td><td>기준시가와 <span class="formula">연 임대료 ÷ 12% + 임대보증금</span> 중 큰 금액</td><td>임대보증금은 상속재산에서 빼는 채무로 따로 넣습니다.</td></tr>
+          <tr><td>담보가 잡힌 부동산</td><td>평가액과 담보된 채권액 중 큰 금액</td><td>근저당 대출이 있으면 그 대출 잔액이 최소 평가액이 됩니다.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul class="notes">
+      <li>평가기간(전후 6개월) 밖이라도 상속개시일 전 2년부터 신고기한 후 9개월 사이의 매매·감정가격은 평가심의위원회를 거쳐 시가로 인정될 수 있습니다.</li>
+      <li>감정평가를 받으면 수수료를 부동산 500만 원 한도로 공제받을 수 있습니다. 이 계산기에는 반영하지 않았습니다.</li>
+      <li>상속 후 바로 팔 계획이면 높은 시가로 신고하는 편이 나중 양도소득세에 유리할 수 있습니다. 상속세와 양도세를 함께 따져 보세요.</li>
+    </ul>
+  </section>
+
+  <section class="ref">
+    <div>
+      <h3>상속·증여세 세율</h3>
+      <table class="rates"><thead><tr><th>과세표준</th><th>세율</th><th>누진공제</th></tr></thead><tbody id="rates"></tbody></table>
+    </div>
+    <div>
+      <h3>이 계산기의 가정</h3>
+      <ul class="notes">
+        <li>배우자 법정상속분 한도는 (상속재산 + 사전증여 − 채무·공과금) × 법정지분으로 계산합니다. 배우자 사전증여 과세표준 차감은 반영하지 않습니다.</li>
+        <li>일괄공제 5억과 (기초 2억 + 기타 인적공제) 중 큰 금액을 적용하고, 배우자 단독상속이면 일괄공제를 쓰지 않습니다.</li>
+        <li>상속공제 종합한도는 과세가액에서 사전증여의 증여세 과세표준(증여액 − 증여재산공제)을 뺀 금액입니다(과세가액 5억 초과 시).</li>
+        <li>기납부 증여세액공제는 상속세 산출세액 × (증여재산 과세표준 ÷ 상속세 과세표준)을 넘지 못합니다. 여러 번 증여했다면 합계로 계산합니다.</li>
+        <li>세대생략 할증, 감정평가수수료, 비상속인 유증, 외국납부세액공제는 반영하지 않습니다.</li>
+        <li>2차 상속은 자녀만 상속인이고 같은 장례비, 일괄공제를 적용한다고 가정합니다.</li>
+        <li>세법 개정(공제액 상향, 유산취득세 전환 등)이 시행되면 결과가 달라질 수 있습니다. 실제 신고 전에는 세무 전문가와 확인하세요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer><span>상속세 및 증여세법의 계산 구조를 단순화한 참고용 시뮬레이션입니다. 실제 신고 전 세무 전문가의 검토를 받으시기 바랍니다.</span><span>원 단위 미만 절사</span></footer>
+</div>
+
+<div class="mbar"><span id="mLabel">입력을 마치면</span><b id="mTax"></b><button type="submit" form="f" class="calc small">계산하기</button></div>
+
+<script>
+(function () {
+  'use strict';
+  var EOK = 100000000, MAN = 10000;
+  var BRACKETS = [
+    { lim: 1 * EOK, r: 0.1, d: 0, label: '1억 이하' },
+    { lim: 5 * EOK, r: 0.2, d: 10000000, label: '1억 초과 ~ 5억 이하' },
+    { lim: 10 * EOK, r: 0.3, d: 60000000, label: '5억 초과 ~ 10억 이하' },
+    { lim: 30 * EOK, r: 0.4, d: 160000000, label: '10억 초과 ~ 30억 이하' },
+    { lim: Infinity, r: 0.5, d: 460000000, label: '30억 초과' }
+  ];
+
+  function bracketOf(tb) {
+    for (var i = 0; i < BRACKETS.length; i++) if (tb <= BRACKETS[i].lim) return i;
+    return BRACKETS.length - 1;
+  }
+  function progressive(tb) {
+    if (tb <= 0) return { tax: 0, idx: 0 };
+    var i = bracketOf(tb), b = BRACKETS[i];
+    return { tax: tb * b.r - b.d, idx: i };
+  }
+  function clamp(x, lo, hi) { return Math.min(Math.max(x, lo), hi); }
+  function floor(x) { return Math.floor(x + 1e-6); }
+
+  function financialDeduction(net) {
+    if (net <= 0) return 0;
+    if (net <= 20000000) return net;
+    if (net <= 100000000) return 20000000;
+    return Math.min(net * 0.2, 2 * EOK);
+  }
+  function funeralDeduction(x) {
+    // 장례비: 증빙이 없거나 500만 미만이어도 500만, 최대 1천만.
+    return clamp(x, 5000000, 10000000);
+  }
+
+  // 순수 계산 함수. 모든 금액은 원.
+  function calc(p) {
+    var spouse = !!p.spouse;
+    var kids = Math.max(0, p.kids | 0);
+    var parents = kids > 0 ? 0 : clamp(p.parents | 0, 0, 2);
+    var r = {};
+
+    r.base = p.re + p.fin + p.etc;
+    r.estate = r.base + p.deemed + p.presumed;          // 상속재산가액(사전증여 제외)
+    r.gross = r.estate + p.gifts;                        // 총상속재산가액 + 합산증여
+    r.funeralDed = funeralDeduction(p.funeral);
+    r.finDebt = Math.max(0, p.finDebt || 0);
+    r.otherDebt = Math.max(0, p.debt || 0);
+    r.debt = r.finDebt + r.otherDebt;
+    r.taxable = Math.max(0, r.gross - r.debt - r.funeralDed); // 상속세 과세가액
+
+    // 상속인 지분
+    var heirs = [];
+    if (spouse) heirs.push({ name: '배우자', w: 1.5, spouse: true });
+    for (var i = 0; i < kids; i++) heirs.push({ name: '자녀 ' + (i + 1), w: 1 });
+    for (var j = 0; j < parents; j++) heirs.push({ name: '부모 ' + (j + 1), w: 1 });
+    var wsum = heirs.reduce(function (s, h) { return s + h.w; }, 0);
+    r.spouseRatio = spouse && wsum ? 1.5 / wsum : 0;
+    r.spouseSole = spouse && heirs.length === 1;
+
+    // 인적공제
+    var minorSum = 0;
+    (p.minorAges || []).forEach(function (a) { if (a >= 0 && a < 19) minorSum += (19 - a) * 10000000; });
+    r.childDed = kids * 50000000;
+    r.minorDed = minorSum;
+    r.elderDed = Math.max(0, p.elders | 0) * 50000000;
+    r.disabledDed = Math.max(0, p.disabledYears || 0) * 10000000;
+    r.basicPlus = 2 * EOK + r.childDed + r.minorDed + r.elderDed + r.disabledDed;
+    if (r.spouseSole) { r.personalDed = r.basicPlus; r.personalMode = '기초+인적'; }
+    else if (r.basicPlus > 5 * EOK) { r.personalDed = r.basicPlus; r.personalMode = '기초+인적'; }
+    else { r.personalDed = 5 * EOK; r.personalMode = '일괄'; }
+    if (heirs.length === 0) { r.personalDed = 2 * EOK; r.personalMode = '기초'; }
+
+    // 배우자공제
+    r.spouseLegal = Math.max(0, (r.gross - r.debt) * r.spouseRatio);
+    r.spouseActual = spouse ? (p.spouseMode === 'custom' ? p.spouseAmt : r.spouseLegal) : 0;
+    r.spouseDed = spouse ? Math.max(5 * EOK, Math.min(r.spouseActual, r.spouseLegal, 30 * EOK)) : 0;
+
+    r.netFin = Math.max(0, p.fin - r.finDebt); // 순금융재산 = 금융재산 − 금융채무
+    r.finDed = p.finDed ? financialDeduction(r.netFin) : 0;
+    r.cohabitDed = Math.min(Math.max(0, p.cohabit), 6 * EOK);
+    r.bizDed = Math.min(Math.max(0, p.biz), 600 * EOK);
+
+    r.dedSum = r.personalDed + r.spouseDed + r.finDed + r.cohabitDed + r.bizDed;
+    r.giftExempt = Math.min(Math.max(0, p.giftExempt || 0), p.gifts);
+    r.giftTaxBase = Math.max(0, p.gifts - r.giftExempt); // 사전증여 증여세 과세표준
+    r.dedLimit = Math.max(0, r.taxable - (r.taxable > 5 * EOK ? r.giftTaxBase : 0));
+    r.dedApplied = Math.min(r.dedSum, r.dedLimit);
+    r.limited = r.dedSum > r.dedLimit;
+
+    r.taxBase = floor(Math.max(0, r.taxable - r.dedApplied));
+    if (r.taxBase < 500000) r.taxBase = 0; // 과세최저한
+    var pr = progressive(r.taxBase);
+    r.bracket = pr.idx;
+    r.computed = floor(pr.tax);
+    // 기납부 증여세액공제 한도 = 산출세액 × (증여재산 과세표준 ÷ 상속세 과세표준)
+    r.giftCreditLimit = r.taxBase > 0 ? floor(r.computed * Math.min(1, r.giftTaxBase / r.taxBase)) : 0;
+    r.giftCredit = Math.min(Math.max(0, p.giftTax), r.giftCreditLimit, r.computed);
+    r.giftCreditCapped = p.giftTax > r.giftCredit;
+    r.shortCredit = Math.min(p.shortRe, r.computed - r.giftCredit);
+    r.filingCredit = p.filed ? floor((r.computed - r.giftCredit - r.shortCredit) * 0.03) : 0;
+    r.payable = Math.max(0, r.computed - r.giftCredit - r.shortCredit - r.filingCredit);
+    r.effRate = r.gross > 0 ? r.payable / r.gross : 0;
+
+    // 상속인별 분배: 채무 차감 후 순재산을 법정지분대로(배우자 금액을 직접 넣었으면 나머지를 다른 상속인 지분대로)
+    var net = Math.max(0, r.estate - r.debt);
+    if (spouse && p.spouseMode === 'custom' && heirs.length > 1) {
+      var sAmt = Math.min(p.spouseAmt, net), rest = net - sAmt, ow = wsum - 1.5;
+      heirs.forEach(function (h) { h.share = h.spouse ? sAmt : rest * h.w / ow; });
+    } else {
+      heirs.forEach(function (h) { h.share = wsum ? net * h.w / wsum : 0; });
+    }
+    var shareSum = heirs.reduce(function (s, h) { return s + h.share; }, 0);
+    heirs.forEach(function (h) {
+      h.tax = shareSum ? r.payable * h.share / shareSum : 0;
+      h.after = h.share - h.tax;
+    });
+    r.heirs = heirs;
+    r.net = net;
+
+    // 2차 상속 (배우자 사망, 자녀만 상속)
+    r.second = null;
+    if (spouse && kids > 0) {
+      var sp = heirs[0];
+      var growth = Math.pow(1 + (p.growth || 0) / 100, Math.max(0, p.years | 0));
+      var jointPaid = Math.min(r.payable, sp.share);
+      var own = Math.max(0, p.spouseOwn || 0);
+      var estA = (Math.max(0, sp.share - sp.tax) + own) * growth;
+      var estB = (Math.max(0, sp.share - jointPaid) + own) * growth;
+      var taxA = secondTax(estA, kids, p);
+      var taxB = secondTax(estB, kids, p);
+      r.second = {
+        estA: estA, estB: estB, taxA: taxA, taxB: taxB,
+        jointPaid: jointPaid, shortfall: Math.max(0, r.payable - sp.share),
+        saving: taxA - taxB
+      };
+    }
+    return r;
+  }
+
+  function secondTax(estate, kids, p) {
+    var taxable = Math.max(0, estate - funeralDeduction(p.funeral));
+    var personal = Math.max(5 * EOK, 2 * EOK + kids * 50000000);
+    var ded = Math.min(personal, taxable);
+    var tb = Math.max(0, taxable - ded);
+    if (tb < 500000) tb = 0;
+    var c = floor(progressive(tb).tax);
+    var credit = p.filed ? floor(c * 0.03) : 0;
+    return c - credit;
+  }
+
+  // 추정상속재산(상증법 15조): 미입증액 − Min(처분·인출·차입액 × 20%, 2억). 기준 미만이면 추정하지 않음.
+  function presumedCalc(years, out, proven) {
+    var threshold = years === 2 ? 5 * EOK : 2 * EOK;
+    out = Math.max(0, out); proven = Math.min(Math.max(0, proven), out);
+    var unproven = out - proven;
+    var allowance = Math.min(out * 0.2, 2 * EOK);
+    var meets = out >= threshold;
+    return { threshold: threshold, meets: meets, unproven: unproven, allowance: floor(allowance),
+      amount: meets ? Math.max(0, floor(unproven - allowance)) : 0 };
+  }
+
+  window.inheritanceCalc = calc; // 검증용
+  window.presumedCalc = presumedCalc;
+
+  // ---------- 표시 ----------
+  var $ = function (id) { return document.getElementById(id); };
+  function fmt(n) { return Math.round(n).toLocaleString('ko-KR'); }
+  function won(n) { return fmt(n) + '원'; }
+  function kr(n) {
+    n = Math.round(n);
+    if (n === 0) return '0원';
+    var neg = n < 0; n = Math.abs(n);
+    var jo = Math.floor(n / 1e12), eok = Math.floor((n % 1e12) / EOK), man = Math.floor((n % EOK) / MAN), rest = n % MAN;
+    var parts = [];
+    if (jo) parts.push(jo.toLocaleString('ko-KR') + '조');
+    if (eok) parts.push(eok.toLocaleString('ko-KR') + '억');
+    if (man) parts.push(man.toLocaleString('ko-KR') + '만');
+    if (!parts.length) parts.push(rest.toLocaleString('ko-KR'));
+    return (neg ? '−' : '') + parts.join(' ') + ' 원';
+  }
+  function short(n) {
+    // 결과 패널 보조 표기: 억 단위 소수 둘째 자리
+    if (Math.abs(n) >= EOK) return (n / EOK).toLocaleString('ko-KR', { maximumFractionDigits: 2 }) + '억';
+    if (Math.abs(n) >= MAN) return Math.round(n / MAN).toLocaleString('ko-KR') + '만';
+    return fmt(n);
+  }
+  function money(id) { var v = ($(id).value || '').replace(/[^\d]/g, ''); return v ? Number(v) : 0; }
+  function intv(id) { var v = parseFloat($(id).value); return isFinite(v) ? v : 0; }
+
+  function readInputs() {
+    return {
+      spouse: $('spY').checked,
+      kids: intv('kids'),
+      parents: intv('parents'),
+      minorAges: ($('minors').value || '').split(/[,\s]+/).filter(Boolean).map(Number).filter(function (x) { return isFinite(x); }),
+      elders: intv('elders'),
+      disabledYears: intv('disabled'),
+      re: money('re'), fin: money('fin'), etc: money('etc'),
+      deemed: money('deemed'), presumed: money('presumed'), gifts: money('gifts'),
+      giftExempt: money('giftExempt'),
+      debt: money('debt'), finDebt: money('finDebt'), funeral: money('funeral'),
+      spouseMode: $('spModeC').checked ? 'custom' : 'legal', spouseAmt: money('spAmt'),
+      finDed: $('finDed').checked, cohabit: money('cohabit'), biz: money('biz'),
+      giftTax: money('giftTax'), shortRe: money('shortRe'), filed: $('filed').checked,
+      death: $('death').value, abroad: $('abroad').checked,
+      years: intv('years'), growth: intv('growth'), spouseOwn: money('spouseOwn')
+    };
+  }
+
+  function row(label, v, cls, op) {
+    var tr = document.createElement('tr');
+    if (cls) tr.className = cls;
+    var a = document.createElement('td');
+    a.innerHTML = (op ? '<span class="op">' + op + '</span>' : '') + label;
+    var b = document.createElement('td'); b.className = 'v'; b.textContent = v;
+    tr.appendChild(a); tr.appendChild(b);
+    return tr;
+  }
+
+  // ---------- 기한·납부 계획 ----------
+  var FIXED_HOLIDAYS = ['1-1', '3-1', '5-5', '6-6', '8-15', '10-3', '10-9', '12-25'];
+  var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  function monthEnd(y, m) { return new Date(y, m + 1, 0); }
+  function toBizDay(d) {
+    // 토·일·양력 고정 공휴일이면 다음 날로. 설·추석·대체공휴일은 반영하지 않음.
+    var x = new Date(d.getTime()), shifted = false;
+    while (x.getDay() === 0 || x.getDay() === 6 || FIXED_HOLIDAYS.indexOf((x.getMonth() + 1) + '-' + x.getDate()) >= 0) {
+      x.setDate(x.getDate() + 1); shifted = true;
+    }
+    return { date: x, shifted: shifted };
+  }
+  function fmtDate(d) { return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '.(' + DOW[d.getDay()] + ')'; }
+  // 법정 기한(휴일 조정 전): 개시일이 속한 달의 말일부터 6개월(해외 9개월)
+  function baseDeadline(dstr, abroad) {
+    if (!dstr) return null;
+    var d = new Date(dstr + 'T00:00:00');
+    if (isNaN(d)) return null;
+    return monthEnd(d.getFullYear(), d.getMonth() + (abroad ? 9 : 6));
+  }
+  function plusMonths(base, k) { // base가 말일이면 결과도 말일
+    var isEnd = base.getDate() === monthEnd(base.getFullYear(), base.getMonth()).getDate();
+    var me = monthEnd(base.getFullYear(), base.getMonth() + k);
+    return isEnd ? me : new Date(base.getFullYear(), base.getMonth() + k, Math.min(base.getDate(), me.getDate()));
+  }
+  function splitPlan(payable) { // 분납
+    if (payable <= 10000000) return null;
+    var later = payable <= 20000000 ? payable - 10000000 : Math.floor(payable / 2);
+    return { now: payable - later, later: later };
+  }
+  function yeonPlan(payable, years, rate) { // 연부연납: (기간 + 1)회 균등, 매회 1천만 원 초과
+    if (payable <= 20000000) return null;
+    var maxN = Math.floor((payable - 1) / 10000000) - 1;
+    var n = Math.min(years, maxN), reduced = n < years;
+    if (n < 1) return null;
+    var each = Math.floor(payable / (n + 1));
+    var first = payable - each * n;
+    var rows = [{ k: 0, tax: first, interest: 0 }];
+    var remaining = payable - first;
+    for (var k = 1; k <= n; k++) {
+      rows.push({ k: k, tax: each, interest: floor(remaining * rate) });
+      remaining -= each;
+    }
+    var interestSum = rows.reduce(function (s, r) { return s + r.interest; }, 0);
+    return { n: n, reduced: reduced, rows: rows, interestSum: interestSum, total: payable + interestSum };
+  }
+  window.yeonPlan = yeonPlan; window.splitPlan = splitPlan; // 검증용
+
+  var lastR = null, lastP = null;
+  function renderPlan() {
+    var r = lastR, p = lastP;
+    if (!r) return;
+    var base = baseDeadline(p.death, p.abroad);
+    var dl = $('planDates'), html = '';
+    if (base) {
+      var adj = toBizDay(base);
+      html += '<dt>신고·납부 기한</dt><dd>' + fmtDate(adj.date) +
+        (adj.shifted ? '<small>법정 기한 ' + fmtDate(base) + '이 휴일이라 다음 평일</small>' : '') +
+        '<small>사망일이 속한 달의 말일부터 ' + (p.abroad ? 9 : 6) + '개월</small></dd>';
+    } else {
+      html += '<dt>신고·납부 기한</dt><dd><small>상속개시일을 입력하면 날짜가 나옵니다. 사망일이 속한 달의 말일부터 ' + (p.abroad ? 9 : 6) + '개월입니다.</small></dd>';
+    }
+    html += '<dt>신고할 곳</dt><dd><small>피상속인 주소지 관할 세무서 · 홈택스 전자신고</small></dd>';
+    dl.innerHTML = html;
+
+    var sp = splitPlan(r.payable), sbox = $('planSplit');
+    if (sp) {
+      var lt = base ? fmtDate(toBizDay(plusMonths(base, 2)).date) : '납부기한 후 2개월';
+      sbox.innerHTML = '<div class="splitbox"><div class="ttl">분납 가능 (1천만 원 초과)</div>' +
+        '<dl class="kv" style="margin:0"><dt>기한 내 납부</dt><dd>' + won(sp.now) + '</dd>' +
+        '<dt>' + lt + '까지</dt><dd>' + won(sp.later) + '</dd></dl></div>';
+    } else {
+      sbox.innerHTML = '<div class="splitbox">납부세액이 1천만 원 이하라 기한 안에 한 번에 냅니다.</div>';
+    }
+
+    var years = parseInt($('yeonYears').value, 10) || 10;
+    var rate = (parseFloat($('yeonRate').value) || 0) / 100;
+    var yp = yeonPlan(r.payable, years, rate);
+    $('planYeon').hidden = !yp;
+    if (yp) {
+      var rows = yp.rows.map(function (row) {
+        var when;
+        if (base) when = fmtDate(toBizDay(row.k === 0 ? base : plusMonths(base, 12 * row.k)).date);
+        else when = row.k === 0 ? '신고 시' : row.k + '년 후';
+        return '<tr><td>' + (row.k === 0 ? '최초' : row.k + '회') + ' · ' + when + '</td><td>' + fmt(row.tax) + '</td><td>' + (row.interest ? fmt(row.interest) : '−') + '</td><td>' + fmt(row.tax + row.interest) + '</td></tr>';
+      }).join('');
+      rows += '<tr class="sum"><td>합계</td><td>' + fmt(r.payable) + '</td><td>' + fmt(yp.interestSum) + '</td><td>' + fmt(yp.total) + '</td></tr>';
+      $('yeonBody').innerHTML =
+        (yp.reduced ? '<p class="note warn">매회 납부액이 1천만 원을 넘어야 해서 최장 ' + yp.n + '년으로 줄였습니다.</p>' : '') +
+        '<div class="tablewrap"><table class="yeon"><thead><tr><th>회차 · 기한</th><th>세금</th><th>가산금</th><th>합계</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+        '<p class="note">' + (yp.n + 1) + '회 균등 분할, 가산금은 남은 세금 × 연 ' + (rate * 100).toFixed(1) + '%로 추정. 신고기한까지 신청하고 납세담보(부동산, 납세보증보험증권 등)를 제공해야 하며, 분납과 함께 쓸 수 없습니다.</p>';
+    }
+
+    var mul = '';
+    if (r.payable > 20000000 && r.estate > 0 && p.re > r.estate / 2 && r.payable > p.fin) {
+      mul = '부동산이 상속재산의 절반을 넘고 납부세액이 금융재산보다 많아 부동산 물납 신청을 검토할 수 있습니다(신고기한까지 신청, 세무서 허가 필요).';
+    }
+    $('planMulnap').textContent = mul;
+    $('planMulnap').hidden = !mul;
+  }
+  // ---------- 배우자공제 분할기한 경고 ----------
+  function renderSplitAlert() {
+    var r = lastR, p = lastP, box = $('splitAlert');
+    if (!p.spouse || r.spouseDed <= 5 * EOK) { box.hidden = true; return; }
+    var alt = calc(Object.assign({}, p, { spouseMode: 'custom', spouseAmt: 0 })).payable;
+    var diff = alt - r.payable;
+    var base = baseDeadline(p.death, p.abroad);
+    var when = base ? fmtDate(monthEnd(base.getFullYear(), base.getMonth() + 9)) + '까지' : '신고기한 다음 날부터 9개월 안에';
+    box.innerHTML = '<div class="ttl">배우자공제 분할기한을 지켜야 합니다</div>' +
+      '배우자공제 ' + short(r.spouseDed) + '원을 받으려면 ' + when + ' 배우자 몫을 실제로 나눠 등기·명의이전까지 마쳐야 합니다. ' +
+      '기한을 넘기면 배우자공제가 5억으로 줄어 상속세가 약 <b>' + short(diff) + '원</b> 늘어납니다. ' +
+      '소송 등 부득이한 사유가 있으면 기한 안에 신고해 연장할 수 있습니다.';
+    box.hidden = false;
+  }
+
+  // ---------- 배우자 상속액 최적화 ----------
+  function niceStep(max, n) {
+    if (max <= 0) return 1;
+    var raw = max / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), norm = raw / mag;
+    return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  }
+  function optimizeSpouse(p, joint) {
+    var base = calc(p);
+    if (!base.second) return null;
+    var net = base.net;
+    var step = niceStep(net, 100);
+    var cand = [];
+    for (var s = 0; s < net; s += step) cand.push(s);
+    cand.push(net);
+    [base.spouseLegal, 5 * EOK, 30 * EOK].forEach(function (x) { if (x > 0 && x < net) cand.push(Math.round(x)); });
+    cand.sort(function (a, b) { return a - b; });
+    var pts = [], seen = {};
+    cand.forEach(function (S) {
+      if (seen[S]) return; seen[S] = 1;
+      var r = calc(Object.assign({}, p, { spouseMode: 'custom', spouseAmt: S }));
+      var t2 = joint ? r.second.taxB : r.second.taxA;
+      pts.push({ S: S, t1: r.payable, t2: t2, total: r.payable + t2 });
+    });
+    var best = pts.reduce(function (b, x) { return x.total < b.total ? x : b; }, pts[0]);
+    var legalR = calc(Object.assign({}, p, { spouseMode: 'legal' }));
+    var legalT2 = joint ? legalR.second.taxB : legalR.second.taxA;
+    var legal = { S: Math.round(Math.min(base.spouseLegal, net)), t1: legalR.payable, t2: legalT2, total: legalR.payable + legalT2 };
+    var current = p.spouseMode === 'custom' ? (function () { var t2c = joint ? base.second.taxB : base.second.taxA; return { S: Math.min(p.spouseAmt, net), t1: base.payable, t2: t2c, total: base.payable + t2c }; })() : legal;
+    return { pts: pts, best: best, legal: legal, current: current, net: net };
+  }
+  window.optimizeSpouse = optimizeSpouse; // 검증용
+
+  var optData = null;
+  function svgEl(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function renderOpt() {
+    var p = lastP;
+    var o = optimizeSpouse(p, $('optJoint').checked);
+    $('pOpt').hidden = !o;
+    optData = o;
+    if (!o) return;
+    var b = o.best, L = o.legal;
+    var pct = o.net > 0 ? Math.round(b.S / o.net * 100) : 0;
+    var gain = L.total - b.total;
+    $('optSum').innerHTML = '총세금이 가장 적은 배우자 상속액은 <b>' + short(b.S) + '원</b>(순재산의 ' + pct + '%)입니다. ' +
+      '이때 총세금은 <b>' + short(b.total) + '원</b>' +
+      (gain > 0 ? ', 법정상속분(' + short(L.S) + '원)으로 받을 때보다 <span class="good">' + short(gain) + '원</span> 적습니다.' : '으로, 법정상속분으로 받을 때와 같습니다.');
+
+    // 차트
+    var W = 440, H = 230, ml = 46, mr = 58, mt = 12, mb = 34, pw = W - ml - mr, ph = H - mt - mb;
+    var maxY = Math.max.apply(null, o.pts.map(function (x) { return Math.max(x.total, x.t1, x.t2); })) || 1;
+    var ys = niceStep(maxY, 4), yTop = Math.ceil(maxY / ys) * ys;
+    var xs = niceStep(o.net, 4);
+    var X = function (S) { return ml + (o.net ? S / o.net : 0) * pw; };
+    var Y = function (v) { return mt + ph - (v / yTop) * ph; };
+    var box = $('optChart'); box.innerHTML = '';
+    var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '배우자 상속액별 1차·2차 상속세와 총세금' });
+    for (var v = 0; v <= yTop + 1; v += ys) {
+      svg.appendChild(svgEl('line', { x1: ml, x2: ml + pw, y1: Y(v), y2: Y(v), stroke: 'var(--soft)', 'stroke-width': 1 }));
+      var t = svgEl('text', { x: ml - 6, y: Y(v) + 4, 'text-anchor': 'end', 'font-size': 10.5, fill: 'var(--muted)', 'font-family': 'var(--f-num)' });
+      t.textContent = v === 0 ? '0' : short(v); svg.appendChild(t);
+    }
+    for (var xv = 0; xv <= o.net + 1; xv += xs) {
+      var tx = svgEl('text', { x: X(xv), y: H - mb + 16, 'text-anchor': 'middle', 'font-size': 10.5, fill: 'var(--muted)', 'font-family': 'var(--f-num)' });
+      tx.textContent = xv === 0 ? '0' : short(xv); svg.appendChild(tx);
+    }
+    var xl = svgEl('text', { x: ml + pw / 2, y: H - 4, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' });
+    xl.textContent = '배우자 상속액 (원)'; svg.appendChild(xl);
+    svg.appendChild(svgEl('line', { x1: ml, x2: ml + pw, y1: Y(0), y2: Y(0), stroke: 'var(--rule)', 'stroke-width': 1 }));
+    // 법정상속분 기준선
+    svg.appendChild(svgEl('line', { x1: X(L.S), x2: X(L.S), y1: mt, y2: Y(0), stroke: 'var(--muted)', 'stroke-width': 1, 'stroke-dasharray': '3 3' }));
+    var lt = svgEl('text', { x: X(L.S) + 4, y: mt + 9, 'font-size': 10.5, fill: 'var(--muted)' });
+    lt.textContent = '법정상속분'; svg.appendChild(lt);
+    var series = [
+      { key: 't2', color: 'var(--s2)', w: 2, label: '2차' },
+      { key: 't1', color: 'var(--s1)', w: 2, label: '1차' },
+      { key: 'total', color: 'var(--ink)', w: 2.75, label: '총세금' }
+    ];
+    series.forEach(function (s) {
+      var d = o.pts.map(function (x, i) { return (i ? 'L' : 'M') + X(x.S).toFixed(1) + ' ' + Y(x[s.key]).toFixed(1); }).join(' ');
+      svg.appendChild(svgEl('path', { d: d, fill: 'none', stroke: s.color, 'stroke-width': s.w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    });
+    // 끝 라벨 (겹치면 띄움)
+    var last = o.pts[o.pts.length - 1];
+    var labs = series.map(function (s) { return { s: s, y: Y(last[s.key]) + 4 }; }).sort(function (a, b) { return a.y - b.y; });
+    for (var i = 1; i < labs.length; i++) if (labs[i].y - labs[i - 1].y < 13) labs[i].y = labs[i - 1].y + 13;
+    labs.forEach(function (l) {
+      var el = svgEl('text', { x: ml + pw + 6, y: l.y, 'font-size': 11, fill: 'var(--ink)' });
+      el.textContent = l.s.label; svg.appendChild(el);
+    });
+    // 최적점
+    svg.appendChild(svgEl('circle', { cx: X(b.S), cy: Y(b.total), r: 5, fill: 'var(--ink)', stroke: 'var(--surface)', 'stroke-width': 2 }));
+    var bt = svgEl('text', { x: X(b.S), y: Y(b.total) + 18, 'text-anchor': X(b.S) > ml + pw - 40 ? 'end' : X(b.S) < ml + 40 ? 'start' : 'middle', 'font-size': 11, 'font-weight': 600, fill: 'var(--ink)' });
+    bt.textContent = '최소 ' + short(b.total); svg.appendChild(bt);
+    // 호버
+    var cross = svgEl('line', { y1: mt, y2: Y(0), stroke: 'var(--muted)', 'stroke-width': 1, visibility: 'hidden' });
+    svg.appendChild(cross);
+    var dots = series.map(function (s) { var c = svgEl('circle', { r: 4, fill: s.color, stroke: 'var(--surface)', 'stroke-width': 2, visibility: 'hidden' }); svg.appendChild(c); return c; });
+    var hit = svgEl('rect', { x: ml, y: mt, width: pw, height: ph, fill: 'transparent' });
+    svg.appendChild(hit);
+    box.appendChild(svg);
+    var tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
+    function onMove(ev) {
+      var rect = svg.getBoundingClientRect();
+      var sx = (ev.clientX - rect.left) / rect.width * W;
+      var S = (sx - ml) / pw * o.net;
+      var pt = o.pts.reduce(function (a, x) { return Math.abs(x.S - S) < Math.abs(a.S - S) ? x : a; }, o.pts[0]);
+      var cx = X(pt.S);
+      cross.setAttribute('x1', cx); cross.setAttribute('x2', cx); cross.setAttribute('visibility', 'visible');
+      series.forEach(function (s, i) { dots[i].setAttribute('cx', cx); dots[i].setAttribute('cy', Y(pt[s.key])); dots[i].setAttribute('visibility', 'visible'); });
+      tip.innerHTML = '배우자 상속액 <b>' + short(pt.S) + '</b><br>' +
+        '<i style="border-color:var(--ink)"></i>총세금 <b>' + short(pt.total) + '</b><br>' +
+        '<i style="border-color:var(--s1)"></i>1차 <b>' + short(pt.t1) + '</b><br>' +
+        '<i style="border-color:var(--s2)"></i>2차 <b>' + short(pt.t2) + '</b>';
+      tip.hidden = false;
+      var px = cx / W * rect.width, bw = box.clientWidth;
+      var left = px + 12; if (left + tip.offsetWidth > bw) left = px - tip.offsetWidth - 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = '8px';
+    }
+    hit.addEventListener('pointermove', onMove);
+    hit.addEventListener('pointerdown', onMove);
+    hit.addEventListener('pointerleave', function () {
+      tip.hidden = true; cross.setAttribute('visibility', 'hidden');
+      dots.forEach(function (d) { d.setAttribute('visibility', 'hidden'); });
+    });
+
+    // 표
+    var rows = [['배우자 0원', o.pts[0]], ['법정상속분', L], ['최적', b], ['배우자 전액', last]];
+    if (p.spouseMode === 'custom') rows.splice(2, 0, ['지금 입력', o.current]);
+    $('optTable').innerHTML = '<thead><tr><th>배우자 상속액</th><th>1차</th><th>2차</th><th>총세금</th></tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr' + (r[0] === '최적' ? ' class="sum"' : '') + '><td>' + r[0] + ' · ' + short(r[1].S) + '</td><td>' + short(r[1].t1) + '</td><td>' + short(r[1].t2) + '</td><td>' + short(r[1].total) + '</td></tr>'; }).join('') + '</tbody>';
+  }
+  $('optJoint').addEventListener('change', function () { if (lastR) renderOpt(); });
+  $('optApply').addEventListener('click', function () {
+    if (!optData) return;
+    $('spModeC').checked = true;
+    $('spAmt').value = Math.round(optData.best.S).toLocaleString('ko-KR');
+    updateForm();
+    if ($('f').requestSubmit) $('f').requestSubmit(); else $('btnCalc').click();
+  });
+
+  // ---------- 납부재원 진단 ----------
+  function renderFund() {
+    var r = lastR, p = lastP;
+    var liquid = p.fin + p.deemed;
+    var t2 = r.second ? r.second.taxA : 0;
+    var items = [
+      { label: '1차 상속세', v: r.payable, color: 'var(--stamp)' },
+      { label: '현금성 재산', v: liquid, color: 'var(--accent)' }
+    ];
+    if (t2 > 0) items.push({ label: '2차 상속세(예상)', v: t2, color: 'var(--s2)' });
+    var max = Math.max.apply(null, items.map(function (x) { return x.v; })) || 1;
+    $('fundBars').innerHTML = items.map(function (x) {
+      return '<div class="fbar"><span>' + x.label + '</span><div class="track"><div class="fill" style="width:' + (x.v / max * 100).toFixed(1) + '%;background:' + x.color + '"></div></div><span class="val">' + short(x.v) + '</span></div>';
+    }).join('');
+    var gap = r.payable - liquid, msg;
+    if (r.payable <= 0) msg = '납부할 상속세가 없습니다.';
+    else if (gap > 0) msg = '현금성 재산(금융재산 + 보험금·퇴직금)으로 세금을 내기에 <b>' + short(gap) + '원</b> 부족합니다. ' +
+      '연부연납·물납·부동산 매각을 검토하거나, 자녀가 계약자인 종신보험(자녀·부·자녀)으로 사망보험금 ' + short(gap) + '원을 준비하면 상속재산에 포함되지 않고 납부재원이 됩니다.';
+    else msg = '현금성 재산으로 1차 상속세를 낼 수 있고, 낸 뒤 약 <b>' + short(-gap) + '원</b>이 남습니다.';
+    if (t2 > 0) msg += ' 배우자 사망 때 2차 상속세 약 ' + short(t2) + '원도 따로 준비해야 합니다.';
+    if (p.finDebt > 0) msg += ' 금융기관 대출을 바로 갚아야 한다면 그만큼 현금이 더 필요합니다.';
+    $('fundMsg').innerHTML = msg;
+  }
+
+  $('yeonYears').addEventListener('change', renderPlan);
+  $('yeonRate').addEventListener('input', renderPlan);
+
+  // 입력 화면 상태만 갱신(행 보이기/숨기기, 한글 금액 표기). 계산은 하지 않는다.
+  function updateForm() {
+    var p = readInputs();
+    $('rowParents').hidden = p.kids > 0;
+    $('rowSpouseMode').hidden = !p.spouse;
+    $('rowSpouseAmt').hidden = !(p.spouse && p.spouseMode === 'custom');
+    $('fs2nd').hidden = !(p.spouse && p.kids > 0);
+    $('rowGiftExempt').hidden = !(p.gifts > 0);
+    updatePresHelper();
+    document.querySelectorAll('.kr[data-for]').forEach(function (el) {
+      var v = money(el.getAttribute('data-for'));
+      el.textContent = v ? kr(v) : '';
+    });
+  }
+
+  var presAmount = 0;
+  function updatePresHelper() {
+    var out = money('presOut'), proven = money('presProven');
+    var years = $('presPeriod').value === '2' ? 2 : 1;
+    var box = $('presResult');
+    presAmount = 0;
+    if (!out) {
+      box.textContent = '금액을 넣으면 계산 결과가 나옵니다.';
+    } else {
+      var h = presumedCalc(years, out, proven);
+      if (proven > out) {
+        box.innerHTML = '증빙한 금액이 인출·처분한 금액보다 큽니다. 금액을 확인해 주세요.';
+      } else if (!h.meets) {
+        box.innerHTML = '기준 금액(' + short(h.threshold) + '원) 미만이라 추정상속재산 대상이 아닙니다. <b>0원</b>' +
+          '<span class="calcline">다만 국세청이 가족에게 준 사실을 밝히면 사전증여로 합산될 수 있습니다.</span>';
+      } else {
+        presAmount = h.amount;
+        box.innerHTML = '상속재산에 더할 금액 <b>' + won(h.amount) + '</b>' +
+          '<span class="calcline">미입증 ' + fmt(h.unproven) + ' − Min(' + fmt(out) + ' × 20%, 2억) = ' + fmt(h.unproven) + ' − ' + fmt(h.allowance) + '</span>' +
+          (h.amount === 0 ? '<span class="calcline">미입증 금액이 공제액 이하라 더하지 않습니다.</span>' : '');
+      }
+    }
+    $('presSet').disabled = !(out && proven <= out && presumedCalc(years, out, proven).meets);
+    $('presAdd').disabled = presAmount <= 0;
+  }
+
+  function renderRates(idx) {
+    var rt = $('rates'); rt.innerHTML = '';
+    BRACKETS.forEach(function (bk, i) {
+      var tr = document.createElement('tr');
+      if (i === idx) tr.className = 'on';
+      tr.innerHTML = '<td>' + bk.label + '</td><td>' + bk.r * 100 + '%</td><td>' + (bk.d ? short(bk.d) + '원' : '−') + '</td>';
+      rt.appendChild(tr);
+    });
+  }
+
+  function render() {
+    var p = readInputs();
+    var r = calc(p);
+
+    $('outTax').textContent = won(r.payable);
+    $('outTaxKr').textContent = kr(r.payable);
+    $('mLabel').textContent = '자진납부할 상속세';
+    $('mTax').textContent = short(r.payable) + (r.payable >= MAN ? ' 원' : '원');
+
+    var chips = [
+      ['과세표준', short(r.taxBase)],
+      ['최고세율', (r.taxBase > 0 ? BRACKETS[r.bracket].r * 100 : 0) + '%'],
+      ['실효세율', (r.effRate * 100).toFixed(1) + '%']
+    ];
+    var bd = baseDeadline(p.death, p.abroad);
+    if (bd) chips.push(['신고·납부 기한', fmtDate(toBizDay(bd).date)]);
+    $('chips').innerHTML = chips.map(function (c) { return '<span class="chip">' + c[0] + ' <b>' + c[1] + '</b></span>'; }).join('');
+
+    var fl = $('flow'); fl.innerHTML = '';
+    fl.appendChild(row('상속재산가액', won(r.estate)));
+    if (p.re) fl.appendChild(row('부동산', fmt(p.re), 'sub'));
+    if (p.fin) fl.appendChild(row('금융재산', fmt(p.fin), 'sub'));
+    if (p.etc) fl.appendChild(row('비상장주식·기타', fmt(p.etc), 'sub'));
+    if (p.deemed) fl.appendChild(row('간주상속재산', fmt(p.deemed), 'sub'));
+    if (p.presumed) fl.appendChild(row('추정상속재산', fmt(p.presumed), 'sub'));
+    if (p.gifts) {
+      fl.appendChild(row('사전증여재산', won(p.gifts), '', '+'));
+      if (r.giftExempt) fl.appendChild(row('그중 증여세 과세표준', fmt(r.giftTaxBase), 'sub'));
+    }
+    fl.appendChild(row('채무·공과금', won(r.debt), '', '−'));
+    if (r.finDebt && r.otherDebt) {
+      fl.appendChild(row('금융기관 대출', fmt(r.finDebt), 'sub'));
+      fl.appendChild(row('기타 채무·공과금', fmt(r.otherDebt), 'sub'));
+    }
+    fl.appendChild(row('장례비', won(r.funeralDed), '', '−'));
+    fl.appendChild(row('상속세 과세가액', won(r.taxable), 'key', '='));
+    fl.appendChild(row('상속공제', won(r.dedApplied), '', '−'));
+    fl.appendChild(row(r.personalMode === '일괄' ? '일괄공제' : '기초공제 + 기타 인적공제', fmt(r.personalDed), 'sub'));
+    if (p.spouse) fl.appendChild(row('배우자공제', fmt(r.spouseDed), 'sub'));
+    if (r.finDed) fl.appendChild(row('금융재산공제' + (r.finDebt ? ' (순금융재산 ' + short(r.netFin) + ' 기준)' : ''), fmt(r.finDed), 'sub'));
+    if (r.cohabitDed) fl.appendChild(row('동거주택 상속공제', fmt(r.cohabitDed), 'sub'));
+    if (r.bizDed) fl.appendChild(row('가업상속공제', fmt(r.bizDed), 'sub'));
+    if (r.limited) fl.appendChild(row('종합한도 초과로 ' + fmt(r.dedSum - r.dedLimit) + '원 미적용', '', 'sub'));
+    fl.appendChild(row('상속세 과세표준', won(r.taxBase), 'key', '='));
+    var b = BRACKETS[r.bracket];
+    fl.appendChild(row('세율 ' + (r.taxBase > 0 ? b.r * 100 : 0) + '% · 누진공제 ' + (r.taxBase > 0 ? short(b.d) : 0), '', '', '×'));
+    fl.appendChild(row('산출세액', won(r.computed), 'key', '='));
+    if (r.giftCredit || p.giftTax) fl.appendChild(row('기납부 증여세액공제', won(r.giftCredit), '', '−'));
+    if (r.giftCreditCapped) fl.appendChild(row('한도 초과로 ' + fmt(p.giftTax - r.giftCredit) + '원 미공제', '', 'sub'));
+    if (r.shortCredit) fl.appendChild(row('단기재상속 세액공제', won(r.shortCredit), '', '−'));
+    fl.appendChild(row('신고세액공제 (3%)', won(r.filingCredit), '', '−'));
+    fl.appendChild(row('자진납부할 세액', won(r.payable), 'final', '='));
+
+    lastR = r; lastP = p;
+    renderPlan();
+    renderSplitAlert();
+    renderFund();
+
+    var notes = [];
+    if (p.spouse && r.spouseActual < 5 * EOK) notes.push('배우자가 5억 미만을 받아도 배우자공제는 최소 5억이 적용됩니다.');
+    if (p.spouse && r.spouseLegal * 1 > 30 * EOK && r.spouseDed >= 30 * EOK) notes.push('배우자공제가 한도 30억에 걸렸습니다.');
+    if (r.spouseSole) notes.push('배우자 단독상속이라 일괄공제 5억 대신 기초공제 2억만 적용됩니다.');
+    $('flowNote').textContent = notes.join(' ');
+
+    // 상속인 표
+    var hb = $('heirs'); hb.innerHTML = '';
+    $('pHeirs').hidden = r.heirs.length === 0;
+    var sum = { share: 0, tax: 0, after: 0 };
+    r.heirs.forEach(function (h) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td>' + h.name + '</td><td>' + short(h.share) + '</td><td>' + short(h.tax) + '</td><td>' + short(h.after) + '</td>';
+      hb.appendChild(tr);
+      sum.share += h.share; sum.tax += h.tax; sum.after += h.after;
+    });
+    if (r.heirs.length > 1) {
+      var tr = document.createElement('tr'); tr.className = 'sum';
+      tr.innerHTML = '<td>합계</td><td>' + short(sum.share) + '</td><td>' + short(sum.tax) + '</td><td>' + short(sum.after) + '</td>';
+      hb.appendChild(tr);
+    }
+
+    // 2차 비교
+    var s = r.second;
+    $('p2nd').hidden = !s;
+    if (s) {
+      $('aEst').textContent = short(s.estA); $('aTax').textContent = short(s.taxA) + ' 원';
+      $('bEst').textContent = short(s.estB); $('bTax').textContent = short(s.taxB) + ' 원';
+      $('cA').classList.toggle('best', s.taxA < s.taxB);
+      $('cB').classList.toggle('best', s.taxB < s.taxA);
+      var msg;
+      if (s.saving > 0) msg = '배우자가 1차 상속세 ' + short(s.jointPaid) + '원을 모두 내면 2차 상속세가 <b>' + short(s.saving) + '원</b> 줄어듭니다 (' + won(s.saving) + ').';
+      else msg = '이 조건에서는 연대납세로 줄어드는 2차 상속세가 없습니다.';
+      if (s.shortfall > 0) msg += ' <span class="warn">배우자 상속분이 세액보다 적어 ' + short(s.shortfall) + '원은 다른 상속인이 내야 합니다.</span>';
+      if ((p.years | 0) > 0 && p.growth > 0) msg += ' (' + (p.years | 0) + '년 뒤, 연 ' + p.growth + '% 상승 가정)';
+      $('saving').innerHTML = msg;
+    }
+
+    renderRates(r.taxBase > 0 ? r.bracket : -1);
+    renderOpt();
+
+    $('empty').hidden = true;
+    $('res').hidden = false;
+    setStale(false);
+  }
+
+  var calculated = false;
+  function setStale(on) {
+    $('stale').hidden = !on;
+    $('res').classList.toggle('isStale', on);
+  }
+
+  // ---------- 금액 입력 서식 ----------
+  function formatMoneyInput(el) {
+    var raw = el.value, pos = el.selectionStart == null ? raw.length : el.selectionStart;
+    var digitsBefore = raw.slice(0, pos).replace(/[^\d]/g, '').length;
+    var digits = raw.replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+    if (digits.length > 15) digits = digits.slice(0, 15);
+    var out = digits ? Number(digits).toLocaleString('ko-KR') : '';
+    el.value = out;
+    var count = 0, i = 0;
+    for (; i < out.length && count < digitsBefore; i++) if (/\d/.test(out[i])) count++;
+    try { el.setSelectionRange(i, i); } catch (e) {}
+  }
+  function onEdit(e) {
+    updateForm();
+    // 도우미 안의 입력은 계산 결과에 직접 영향이 없으므로 결과를 흐리게 하지 않는다.
+    if (e && e.target && e.target.closest && e.target.closest('#presHelper')) return;
+    $('formMsg').textContent = '';
+    if (calculated) setStale(true);
+  }
+  document.querySelectorAll('input.m').forEach(function (el) {
+    el.addEventListener('input', function () { formatMoneyInput(el); });
+  });
+  $('f').addEventListener('input', onEdit);
+  $('f').addEventListener('change', onEdit);
+  $('f').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var p = readInputs();
+    if (p.re + p.fin + p.etc + p.deemed + p.presumed + p.gifts <= 0) {
+      $('formMsg').textContent = '상속재산 금액을 하나 이상 입력해 주세요.';
+      $('re').focus();
+      return;
+    }
+    if (!p.spouse && p.kids <= 0 && p.parents <= 0) {
+      $('formMsg').textContent = '상속인(배우자, 자녀 또는 부모)을 입력해 주세요.';
+      $('kids').focus();
+      return;
+    }
+    $('formMsg').textContent = '';
+    render();
+    calculated = true;
+    if (window.matchMedia('(max-width: 920px)').matches) {
+      $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    try { $('result').focus({ preventScroll: true }); } catch (err) {}
+  });
+
+  function clearAll() {
+    $('f').reset();
+    calculated = false;
+    $('res').hidden = true;
+    $('empty').hidden = false;
+    $('formMsg').textContent = '';
+    $('mLabel').textContent = '입력을 마치면';
+    $('mTax').textContent = '';
+    setStale(false);
+    updateForm();
+    renderRates(-1);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  $('btnClear').addEventListener('click', clearAll);
+
+  function setPresumed(v) {
+    var el = $('presumed');
+    el.value = v ? Number(v).toLocaleString('ko-KR') : '';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  $('presSet').addEventListener('click', function () { setPresumed(presAmount); });
+  $('presAdd').addEventListener('click', function () { setPresumed(money('presumed') + presAmount); });
+
+  updateForm();
+  renderRates(-1);
+})();
+</script>
+
+</body></html>
